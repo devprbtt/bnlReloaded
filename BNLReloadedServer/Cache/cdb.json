@@ -269191,7 +269191,7 @@
       "type": "buff",
       "buffs": {
         "bleeding": 6,
-        "health_gain": -1
+        "health_gain": -0.6
       },
       "targeting": {
         "affected_team": "opponent",

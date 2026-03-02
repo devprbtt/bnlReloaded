@@ -69,11 +69,15 @@ public sealed class MasterStatusHttpServer : IAsyncDisposable
 
     private static MasterStatusSnapshot BuildMasterSnapshot()
     {
-        var regions = Databases.MasterServerDatabase.GetRegionStatusSnapshots()
-            .ToDictionary(snapshot => snapshot.RegionId, snapshot => snapshot);
+        var regions = new Dictionary<string, RegionStatusSnapshot>(StringComparer.OrdinalIgnoreCase);
 
         if (Databases.ConfigDatabase.IsMaster())
         {
+            foreach (var snapshot in Databases.MasterServerDatabase.GetRegionStatusSnapshots())
+            {
+                regions[snapshot.RegionId] = snapshot;
+            }
+
             var localSnapshot = Databases.RegionServerDatabase.BuildStatusSnapshot();
             var masterSnapshot = localSnapshot with
             {
@@ -82,6 +86,11 @@ public sealed class MasterStatusHttpServer : IAsyncDisposable
                 RegionHost = Databases.ConfigDatabase.MasterPublicHost()
             };
             regions["master"] = masterSnapshot;
+        }
+        else
+        {
+            var localSnapshot = Databases.RegionServerDatabase.BuildStatusSnapshot();
+            regions[localSnapshot.RegionId] = localSnapshot;
         }
 
         return new MasterStatusSnapshot

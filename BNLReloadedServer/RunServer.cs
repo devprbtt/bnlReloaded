@@ -153,12 +153,6 @@ if (runServer)
         // Start the server
         server.Start();
 
-        var statusPort = configs.StatusHttpPort();
-        if (statusPort > 0)
-        {
-            statusServer = new MasterStatusHttpServer(statusPort);
-            statusServer.Start();
-        }
     }
 
     var regionServer = new RegionServer(configs.RegionIp(), 28101);
@@ -178,6 +172,13 @@ if (runServer)
     regionServer.Start();
     regionClient.ConnectAsync();
     matchServer.Start();
+
+    var statusPort = configs.StatusHttpPort();
+    if (statusPort > 0)
+    {
+        statusServer = new MasterStatusHttpServer(statusPort);
+        statusServer.Start();
+    }
     
     FileSystemWatcher? jsonWatcher = null;
     Timer? jsonReloadTimer = null;
