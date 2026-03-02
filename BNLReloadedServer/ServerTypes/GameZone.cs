@@ -50,7 +50,8 @@ public partial class GameZone : Updater
     private const float FrostboundAuraRange = 10f;
     private static readonly Key AbeHeroKey = new("unit_hero_abe");
     private static readonly Key FrostboundAuraPerkKey = new("perk_hero_abe_frostbound_aura_3");
-    private static readonly Key FrostboundAuraSlowEffectKey = new("effect_status_slow");
+    private static readonly Key FrostboundAuraSlowEffectKey = new("effect_status_slow_frostbound_aura");
+    private static readonly Key FrostboundAuraCooldownEffectKey = new("effect_hero_abe_frostbound_aura_cooldown");
     private readonly Dictionary<uint, DateTimeOffset> _frostboundAuraCooldowns = new();
     
     private readonly Dictionary<uint, MapSpawnPoint> _mapSpawnPoints = new();
@@ -66,6 +67,12 @@ public partial class GameZone : Updater
     private readonly HashSet<ulong> _keepShotAlive = [];
     private readonly HashSet<ulong> _checkForWater = [];
     private readonly List<Unit> _unitsToDrop = [];
+    private readonly Dictionary<uint, int> _damageDealtByPlayer = new();
+    private readonly Dictionary<uint, int> _damageTakenByPlayer = new();
+    private readonly Dictionary<uint, int> _friendlyDamageDealtByPlayer = new();
+    private readonly Dictionary<uint, int> _friendlyDamageTakenByPlayer = new();
+    private readonly Dictionary<uint, int> _selfDamageByPlayer = new();
+    private readonly Dictionary<uint, int> _fallDamageTakenByPlayer = new();
 
     private DateTimeOffset? _attackStartTime;
     private DateTimeOffset? _matchEndTime;

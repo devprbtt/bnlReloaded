@@ -1568,6 +1568,12 @@ public partial class GameZone
             var build = ComputeMatchStat(statsLogic, PlayerMatchStatType.Built, scoreMap);
             var destroyed = ComputeMatchStat(statsLogic, PlayerMatchStatType.Destroyed, scoreMap);
             var earned = ComputeMatchStat(statsLogic, PlayerMatchStatType.Earned, scoreMap);
+            var damageDealt = _damageDealtByPlayer.GetValueOrDefault(playerId);
+            var damageTaken = _damageTakenByPlayer.GetValueOrDefault(playerId);
+            var friendlyDamageDealt = _friendlyDamageDealtByPlayer.GetValueOrDefault(playerId);
+            var friendlyDamageTaken = _friendlyDamageTakenByPlayer.GetValueOrDefault(playerId);
+            var selfDamage = _selfDamageByPlayer.GetValueOrDefault(playerId);
+            var fallDamageTaken = _fallDamageTakenByPlayer.GetValueOrDefault(playerId);
 
             var playerStats = _zoneData.PlayerStats.GetValueOrDefault(playerId);
             snapshots[playerId] = new PlayerScoreSnapshot
@@ -1577,7 +1583,13 @@ public partial class GameZone
                 Earned = earned,
                 Kills = playerStats?.Kills ?? 0,
                 Deaths = playerStats?.Deaths ?? 0,
-                Assists = playerStats?.Assists ?? 0
+                Assists = playerStats?.Assists ?? 0,
+                DamageDealt = damageDealt,
+                DamageTaken = damageTaken,
+                FriendlyDamageDealt = friendlyDamageDealt,
+                FriendlyDamageTaken = friendlyDamageTaken,
+                SelfDamage = selfDamage,
+                FallDamageTaken = fallDamageTaken
             };
         }
 
@@ -1750,10 +1762,41 @@ public partial class GameZone
 
     private void UnitIsDamaged(Unit target, float damage, ImpactData impact)
     {
+        var damageInt = (int)damage;
+        var isFallDamage = impact.SourceKey == CatalogueHelper.FallSource || impact.Impact == CatalogueHelper.FallImpact;
+        if (target.PlayerId is { } targetPlayerId)
+        {
+            _damageTakenByPlayer[targetPlayerId] = _damageTakenByPlayer.GetValueOrDefault(targetPlayerId) + damageInt;
+            if (isFallDamage)
+            {
+                _fallDamageTakenByPlayer[targetPlayerId] =
+                    _fallDamageTakenByPlayer.GetValueOrDefault(targetPlayerId) + damageInt;
+            }
+        }
+
         var attackerPlayer = impact.CasterPlayerId is null
             ? null
             : _playerUnits.GetValueOrDefault(_playerIdToUnitId.GetValueOrDefault(impact.CasterPlayerId.Value));
-        
+
+        if (attackerPlayer?.PlayerId is { } attackerPlayerId && target.PlayerId is { } targetPlayerIdForDealt)
+        {
+            _damageDealtByPlayer[attackerPlayerId] = _damageDealtByPlayer.GetValueOrDefault(attackerPlayerId) + damageInt;
+
+            if (target.Team == attackerPlayer.Team)
+            {
+                _friendlyDamageDealtByPlayer[attackerPlayerId] =
+                    _friendlyDamageDealtByPlayer.GetValueOrDefault(attackerPlayerId) + damageInt;
+                _friendlyDamageTakenByPlayer[targetPlayerIdForDealt] =
+                    _friendlyDamageTakenByPlayer.GetValueOrDefault(targetPlayerIdForDealt) + damageInt;
+            }
+        }
+
+        if (target.PlayerId is { } selfTargetPlayerId &&
+            (isFallDamage || (impact.CasterPlayerId is { } sourcePlayerId && selfTargetPlayerId == sourcePlayerId)))
+        {
+            _selfDamageByPlayer[selfTargetPlayerId] = _selfDamageByPlayer.GetValueOrDefault(selfTargetPlayerId) + damageInt;
+        }
+
         if (target.ProjectileUnitData is null)
         {
             _serviceZone.SendDamage(new DamageInfo
@@ -1807,6 +1850,11 @@ public partial class GameZone
         }
 
         _frostboundAuraCooldowns[target.PlayerId.Value] = now.AddSeconds(10);
+
+        target.AddEffects(
+            [new ConstEffectInfo(FrostboundAuraCooldownEffectKey)],
+            target.Team,
+            target.GetSelfSource(impact));
 
         attacker.AddEffects(
             [new ConstEffectInfo(FrostboundAuraSlowEffectKey)],

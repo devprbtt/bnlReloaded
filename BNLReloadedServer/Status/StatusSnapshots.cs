@@ -11,6 +11,12 @@ public record PlayerScoreSnapshot
     public int Kills { get; init; }
     public int Deaths { get; init; }
     public int Assists { get; init; }
+    public int DamageDealt { get; init; }
+    public int DamageTaken { get; init; }
+    public int FriendlyDamageDealt { get; init; }
+    public int FriendlyDamageTaken { get; init; }
+    public int SelfDamage { get; init; }
+    public int FallDamageTaken { get; init; }
 }
 
 public record PlayerSnapshot
