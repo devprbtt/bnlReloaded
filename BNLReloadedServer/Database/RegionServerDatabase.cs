@@ -73,14 +73,54 @@ public class RegionServerDatabase(AsyncTaskTcpServer server, AsyncTaskTcpServer 
 
     public bool LinkMatchSessionGuidToUser(uint userId, Guid sessionId)
     {
-        if(!UserConnected(userId, out var player)) return false;
-        if (player.GameInstanceId == null) return false;
+        if(!UserConnected(userId, out var player))
+        {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                Console.WriteLine($"LinkMatchSessionGuidToUser failed: unknown player={userId}, session={sessionId}");
+            }
+            return false;
+        }
+
+        if (player.GameInstanceId == null)
+        {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                Console.WriteLine($"LinkMatchSessionGuidToUser failed: player={userId} has no game instance");
+            }
+            return false;
+        }
+
         _gameInstances.TryGetValue(player.GameInstanceId, out var gameInstance);
-        if (gameInstance == null) return false;
+        if (gameInstance == null)
+        {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                Console.WriteLine($"LinkMatchSessionGuidToUser failed: missing game instance={player.GameInstanceId}");
+            }
+            return false;
+        }
+
         _matchServices.Remove(sessionId, out var matchServices);
-        if (matchServices == null) return false;
+        if (matchServices == null)
+        {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                Console.WriteLine($"LinkMatchSessionGuidToUser failed: no pending match services for session={sessionId}");
+            }
+            return false;
+        }
+
         var scene = player.ActiveScene;
-        if (scene == null || scene.Type == SceneType.MainMenu) return false;
+        if (scene == null || scene.Type == SceneType.MainMenu)
+        {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                Console.WriteLine(
+                    $"LinkMatchSessionGuidToUser failed: player={userId}, scene={(scene?.Type.ToString() ?? "null")}");
+            }
+            return false;
+        }
         
         player.MatchGuid = sessionId;
         gameInstance.RegisterServices(sessionId, matchServices);
@@ -89,6 +129,12 @@ public class RegionServerDatabase(AsyncTaskTcpServer server, AsyncTaskTcpServer 
         if (scene.Type == SceneType.Lobby || (scene.Type == SceneType.Zone && gameInstance.HasLobby()))
         {
             gameInstance.UserEnteredLobby(userId);
+        }
+
+        if (Databases.ConfigDatabase.DebugMode())
+        {
+            Console.WriteLine(
+                $"Linked match session: player={userId}, region={player.Guid}, match={sessionId}, scene={scene.Type}, instance={player.GameInstanceId}");
         }
 
         return true;

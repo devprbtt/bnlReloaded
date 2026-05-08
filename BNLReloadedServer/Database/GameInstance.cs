@@ -394,6 +394,10 @@ public class GameInstance : IGameInstance
     public void PlayerEnterScene(uint playerId)
     {
         if (!_connectedUsers.TryGetValue(playerId, out var player)) return;
+        if (Databases.ConfigDatabase.DebugMode())
+        {
+            Console.WriteLine($"Player enter zone scene: player={playerId}, matchSession={player.Guid}");
+        }
         player.LoadStage = ZoneLoadStage.InitZone;
         UploadZoneData(playerId, player);   
     }
@@ -401,6 +405,10 @@ public class GameInstance : IGameInstance
     public void PlayerZoneReady(uint playerId)
     {
         if (!_connectedUsers.TryGetValue(playerId, out var player)) return;
+        if (Databases.ConfigDatabase.DebugMode())
+        {
+            Console.WriteLine($"Player zone ready acknowledged: player={playerId}, matchSession={player.Guid}");
+        }
         player.LoadStage = ZoneLoadStage.LoadZone;
         UploadZoneData(playerId, player);
     }
@@ -408,6 +416,11 @@ public class GameInstance : IGameInstance
     public void StartMatch(ICollection<PlayerLobbyState> playerList)
     {
         if (MapData == null) return;
+        if (Databases.ConfigDatabase.DebugMode())
+        {
+            Console.WriteLine(
+                $"StartMatch: instance={GameInstanceId}, map={(MapInfo is MapInfoCard debugMapInfo ? debugMapInfo.MapKey.ToString() : "custom")}, players={string.Join(",", playerList.Select(p => p.PlayerId))}");
+        }
         GameInitiator.StartIntoMatch();
         foreach (var playerId in playerList.Select(p => p.PlayerId).Distinct().ToList())
         {
@@ -440,7 +453,16 @@ public class GameInstance : IGameInstance
 
     private bool TryBeginGame()
     {
-        if (_connectedUsers.Values.Any(user => user.LoadStage != ZoneLoadStage.Finished)) return false;
+        if (_connectedUsers.Values.Any(user => user.LoadStage != ZoneLoadStage.Finished))
+        {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                var pendingPlayers = string.Join(",",
+                    _connectedUsers.Select(user => $"{user.Key}:{user.Value.LoadStage}"));
+                Console.WriteLine($"TryBeginGame blocked: {pendingPlayers}");
+            }
+            return false;
+        }
         BeginGame();
         return true;
     }
@@ -488,6 +510,10 @@ public class GameInstance : IGameInstance
         var playerGuid = player.Guid;
         if (!_services.TryGetValue(playerGuid, out var svc) ||
             !svc.TryGetValue(ServiceId.ServiceZone, out var service) || service is not IServiceZone zoneService) return;
+        if (Databases.ConfigDatabase.DebugMode())
+        {
+            Console.WriteLine($"UploadZoneData: player={playerId}, stage={player.LoadStage}, session={playerGuid}");
+        }
         switch (player.LoadStage)
         {
             case ZoneLoadStage.InitZone:
@@ -507,6 +533,10 @@ public class GameInstance : IGameInstance
                     var senderTask = Server.FindAsyncSenderTask(playerGuid);
                     if (senderTask == null)
                     {
+                        if (Databases.ConfigDatabase.DebugMode())
+                        {
+                            Console.WriteLine($"UploadZoneData load-zone aborted: no sender task for session={playerGuid}");
+                        }
                         return;
                     }
                     

@@ -133,6 +133,10 @@ public class ServiceZone(ISender sender) : IServiceZone
     {
         if (sender.AssociatedPlayerId.HasValue)
         {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                Console.WriteLine($"Zone ready: player={sender.AssociatedPlayerId.Value}");
+            }
             GameInstance?.PlayerZoneReady(sender.AssociatedPlayerId.Value);
         }
     }

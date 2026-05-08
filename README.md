@@ -1,14 +1,78 @@
 # BnL Reloaded
-This is the open source github repo for the bnl private server recreation project.
 
-To run the private server, you'll need to do a couple things first.
+This is the open source GitHub repo for the BNL private server recreation project.
 
-First, you must add to the BNL launch options (which you can access by right clicking Block N Load in your steam library and selecting "Properties") something along the lines of this: ["C:\Program Files (x86)\Steam\steamapps\common\BlockNLoad\Win64\BlockNLoad.exe" %COMMAND%] (without the square brackets). The path you put in may or may not be different depending on where the location of the BlockNLoad.exe file is on your computer.
+---
 
-After, you need to use something like https://github.com/dnSpy/dnSpy to edit the Assembly-CSharp.dll file in ..\Win64\BlockNLoad_Data\Managed and edit this function in LoginLogic to just "return true": https://media.discordapp.net/attachments/1400962017816215595/1401331912059912322/image.png?ex=68967b0b&is=6895298b&hm=90f5d980be3f0e152f38c7600a9c2c462bfc952b0652c1bddf852a0611a4d1d4&=&format=webp&quality=lossless&width=1923&height=402 
+## Client Setup
 
-The next thing you have to change is the server IP. It's hardcoded to the original server's IP address: "162.55.251.122". You can use dnSpy, but I had trouble getting it to compile correctly, and so I used https://hexed.it/, uploaded the dll's contents, searched for the server's IP address, and replaced the bytes corresponding to that string with "bnlreloaded.co" (they need to be the same length). After you download the edited dll and replace the original dll in ..\Win64\BlockNLoad_Data\Managed with the new edited one, you have to go into your hosts file at C:\Windows\System32\drivers\etc\hosts and add a new entry linking 127.0.0.1 to bnlreloaded.co
+### 1. Launch Options
 
-The dll changes will be permanent unless you verify the integrity of the game files (or do something to cause steam to do it automatically). You should save a copy of the edited dll somewhere just in case you need to replace it again.
+Right-click Block N Load in your Steam library → **Properties** → **Launch Options** and add the full path to the executable, e.g.:
 
-To use the cdb serializer/deserializer, create a folder called Cache in the base directory (should be in the same directory as the BaseTypes, Database, etc. folders). Put the cdb file from the game assets into the new Cache folder. Then change the toJson and fromJson constants to serialize/deserialize the cdb to a json file/zipped cdb file respectively.
+```
+"C:\Program Files (x86)\Steam\steamapps\common\BlockNLoad\Win64\BlockNLoad.exe" %COMMAND%
+```
+
+Adjust the path if your Steam library is in a different location.
+
+### 2. Patch the Authentication Check
+
+Use [dnSpy](https://github.com/dnSpy/dnSpy) to edit `Assembly-CSharp.dll` in
+`..\Win64\BlockNLoad_Data\Managed` and make the `LoginLogic` function return `true`
+unconditionally.
+
+### 3. Redirect the Server IP
+
+The client has the original server IP (`162.55.251.122`) hardcoded. Redirect it to your local server:
+
+1. Use [hexed.it](https://hexed.it/) to open the dll, search for `162.55.251.122`,
+   and replace those bytes with `bnlreloaded.co` (same length).
+2. Replace the original dll with the edited one.
+3. Add the following entry to `C:\Windows\System32\drivers\etc\hosts`:
+   ```
+   127.0.0.1 bnlreloaded.co
+   ```
+
+> The dll changes will be reverted if Steam verifies the game files. Keep a copy of
+> the edited dll somewhere safe.
+
+---
+
+## Server Setup
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Apache CouchDB](https://couchdb.apache.org/#download) — see **[COUCHDB_SETUP.md](COUCHDB_SETUP.md)** for full installation and configuration instructions.
+
+### Configuration
+
+All server settings live in `Configs/configs.json`. Key fields:
+
+| Field | Description |
+|-------|-------------|
+| `is_master` | `true` if this instance is the master server |
+| `master_host` | IP the master server listens on |
+| `region_host` | IP the region server listens on |
+| `couch_db_host` | CouchDB URL (default `http://localhost:5984`) |
+| `couch_db_user` | CouchDB admin username |
+| `couch_db_password` | CouchDB admin password |
+
+### First Run
+
+1. Install and configure CouchDB — follow **[COUCHDB_SETUP.md](COUCHDB_SETUP.md)**.
+2. Seed the catalogue into CouchDB (one-time) — instructions in **[COUCHDB_SETUP.md](COUCHDB_SETUP.md#4-seed-the-catalogue)**.
+3. Run the server:
+   ```
+   dotnet run --project BNLReloadedServer
+   ```
+
+---
+
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [COUCHDB_SETUP.md](COUCHDB_SETUP.md) | Installing CouchDB, creating credentials, seeding the catalogue, and connecting Hercules |
+| [MIGRATION.md](MIGRATION.md) | Full record of the SQLite → CouchDB migration: what changed, why, and what remains |

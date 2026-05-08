@@ -52,6 +52,12 @@ public class DummyConfigDatabase : IConfigDatabase
     public string FromJsonCdbName() => "currCdb2.json";
 
     public string CdbName() => "cdb";
+
+    public string? SourceCdbPath() => null;
+
+    public string? JsonPath() => null;
+
+    public bool WatchJsonForChanges() => false;
     
     public bool DebugMode() => true;
     public bool DoReadline() => false;

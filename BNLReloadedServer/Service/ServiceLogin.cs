@@ -456,6 +456,11 @@ public class ServiceLogin(ISender sender, Guid sessionId) : IServiceLogin
         var rpcId = reader.ReadUInt16();
         var auth = reader.ReadString();
         sender.AssociatedPlayerId = _playerDatabase.GetPlayerIdFromAuthTokenRegion(auth);
+        if (Databases.ConfigDatabase.DebugMode())
+        {
+            Console.WriteLine(
+                $"Match login instance: session={sessionId}, player={(sender.AssociatedPlayerId?.ToString() ?? "null")}");
+        }
         if (sender.AssociatedPlayerId == null)
         {
             SendLoginInstance(rpcId, new EAuthFailed());

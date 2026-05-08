@@ -21,6 +21,12 @@ public interface IConfigDatabase
     public string ToJsonCdbName();
     public string FromJsonCdbName();
     public string CdbName();
+    public string? SourceCdbPath();
+    public string? JsonPath();
+    public bool WatchJsonForChanges();
     public bool DebugMode();
     public bool DoReadline();
+    public string CouchDbHost();
+    public string CouchDbUser();
+    public string CouchDbPassword();
 }

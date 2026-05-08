@@ -69,7 +69,19 @@ public class ConfigDatabase : IConfigDatabase
 
     public string CdbName() => UseMasterCdb() && !IsMaster() ? "cdb" : _configs.CdbName ?? string.Empty;
 
+    public string? SourceCdbPath() => _configs.SourceCdbPath;
+
+    public string? JsonPath() => _configs.JsonPath;
+
+    public bool WatchJsonForChanges() => _configs.WatchJsonForChanges;
+
     public bool DebugMode() => _configs.DebugMode;
-    
+
     public bool DoReadline() => _configs.DoReadline;
+
+    public string CouchDbHost() => _configs.CouchDbHost;
+
+    public string CouchDbUser() => _configs.CouchDbUser;
+
+    public string CouchDbPassword() => _configs.CouchDbPassword;
 }

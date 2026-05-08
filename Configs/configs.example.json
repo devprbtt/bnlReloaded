@@ -1,0 +1,15 @@
+{
+  "is_master": true,
+  "run_server": true,
+  "master_host": "127.0.0.1",
+  "master_public_host": "127.0.0.1",
+  "region_host": "127.0.0.1",
+  "region_public_host": "127.0.0.1",
+  "region_name": "Local",
+  "region_icon": "server_namericaeast",
+  "debug_mode": true,
+  "do_readline": true,
+  "couch_db_host": "http://localhost:5984",
+  "couch_db_user": "your_admin_username",
+  "couch_db_password": "your_admin_password"
+}

@@ -8,6 +8,8 @@ public class Configs
     public bool RunServer { get; init; }
     public bool UseMasterCdb { get; init; }
     public string? CdbName { get; init; }
+    public string? SourceCdbPath { get; init; }
+    public string? JsonPath { get; init; }
     public required string MasterHost { get; init; }
     public required string MasterPublicHost { get; init; }
     public required string RegionHost { get; init; }
@@ -18,6 +20,10 @@ public class Configs
     public string? ToJsonName { get; init; }
     public bool FromJson { get; init; }
     public string? FromJsonName { get; init; }
+    public bool WatchJsonForChanges { get; init; }
     public bool DebugMode { get; init; }
     public bool DoReadline { get; init; }
+    public required string CouchDbHost { get; init; }
+    public required string CouchDbUser { get; init; }
+    public required string CouchDbPassword { get; init; }
 }

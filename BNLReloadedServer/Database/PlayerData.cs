@@ -1,4 +1,5 @@
-﻿using BNLReloadedServer.BaseTypes;
+using System.Text;
+using BNLReloadedServer.BaseTypes;
 using BNLReloadedServer.ProtocolHelpers;
 using Moserware.Skills;
 
@@ -30,6 +31,7 @@ public class PlayerData
     public bool? GraveyardPermanent { get; set; }
     public ulong? GraveyardLeaveTime { get; set; }
 
+    // Network protocol serialization — unchanged, used to send player data to clients.
     public void Write(BinaryWriter writer)
     {
         new BitField(true, true, true, true, Region != null, true, League != null, true, true, true, true, true, true, true, LastPlayedHero.HasValue, true, true, true,
@@ -176,12 +178,12 @@ public class PlayerData
         {
             TimeTrial = TimeTrialData.ReadRecord(reader);
         }
-        
+
         MatchmakerBanEnd = bitField[20] ? reader.ReadUInt64() : null;
         GraveyardPermanent = bitField[21] ? reader.ReadBoolean() : null;
         GraveyardLeaveTime = bitField[22] ? reader.ReadUInt64() : null;
     }
-    
+
     public static void WriteRecord(BinaryWriter writer, PlayerData value) => value.Write(writer);
 
     public static PlayerData ReadRecord(BinaryReader reader)
@@ -190,86 +192,13 @@ public class PlayerData
         playerData.Read(reader);
         return playerData;
     }
-    
-    public static byte[] WriteBadgeByteRecord(Dictionary<BadgeType, List<Key>> badges)
-    {
-        var memStream = new MemoryStream();
-        using var writer = new BinaryWriter(memStream);
-        writer.WriteMap(badges, writer.WriteByteEnum, list => writer.WriteList(list, Key.WriteRecord));
-        return memStream.ToArray();
-    }
 
-    public static Dictionary<BadgeType, List<Key>> ReadBadgeByteRecord(byte[] bytes)
-    {
-        var memStream = new MemoryStream(bytes);
-        using var reader = new BinaryReader(memStream);
-        return reader.ReadMap<BadgeType, List<Key>, Dictionary<BadgeType, List<Key>>>(
-            reader.ReadByteEnum<BadgeType>, () => reader.ReadList<Key, List<Key>>(Key.ReadRecord));
-    }
-    
-    public static byte[] WriteLoadoutByteRecord(Dictionary<Key, LobbyLoadout> loadouts)
-    {
-        var memStream = new MemoryStream();
-        using var writer = new BinaryWriter(memStream);
-        writer.WriteMap(loadouts, Key.WriteRecord, LobbyLoadout.WriteRecord);
-        return memStream.ToArray();
-    }
+    // CouchDB document conversion — replaces ToPlayerRecord / FromPlayerRecord.
 
-    public static Dictionary<Key, LobbyLoadout> ReadLoadoutByteRecord(byte[] bytes)
-    {
-        var memStream = new MemoryStream(bytes);
-        using var reader = new BinaryReader(memStream);
-        return reader.ReadMap<Key, LobbyLoadout, Dictionary<Key, LobbyLoadout>>(Key.ReadRecord, LobbyLoadout.ReadRecord);
-    }
-    
-    public static byte[] WriteStatByteRecord(List<HeroStats> stats)
-    {
-        var memStream = new MemoryStream();
-        using var writer = new BinaryWriter(memStream);
-        writer.WriteList(stats, BaseTypes.HeroStats.WriteRecord);
-        return memStream.ToArray();
-    }
-
-    public static List<HeroStats> ReadStatByteRecord(byte[] bytes)
-    {
-        var memStream = new MemoryStream(bytes);
-        using var reader = new BinaryReader(memStream);
-        return reader.ReadList<HeroStats, List<HeroStats>>(BaseTypes.HeroStats.ReadRecord);
-    }
-    
-    public static byte[] WriteMatchByteRecord(List<MatchHistoryRecord> matchHistory)
-    {
-        var memStream = new MemoryStream();
-        using var writer = new BinaryWriter(memStream);
-        writer.WriteList(matchHistory, MatchHistoryRecord.WriteRecord);
-        return memStream.ToArray();
-    }
-
-    public static List<MatchHistoryRecord> ReadMatchByteRecord(byte[] bytes)
-    {
-        var memStream = new MemoryStream(bytes);
-        using var reader = new BinaryReader(memStream);
-        return reader.ReadList<MatchHistoryRecord, List<MatchHistoryRecord>>(MatchHistoryRecord.ReadRecord);
-    }
-
-    public static byte[] WriteFriendByteRecord(List<uint> friends)
-    {
-        var memStream = new MemoryStream();
-        using var writer = new BinaryWriter(memStream);
-        writer.WriteList(friends, writer.Write);
-        return memStream.ToArray();
-    }
-
-    public static List<uint> ReadFriendByteRecord(byte[] bytes)
-    {
-        var memStream = new MemoryStream(bytes);
-        using var reader = new BinaryReader(memStream);
-        return reader.ReadList<uint, List<uint>>(reader.ReadUInt32);
-    }
-
-    public PlayerRecord ToPlayerRecord() =>
+    public PlayerDocument ToPlayerDocument() =>
         new()
         {
+            Id = PlayerDocument.MakeId(SteamId),
             PlayerId = PlayerId,
             SteamId = SteamId,
             Username = Nickname,
@@ -277,48 +206,194 @@ public class PlayerData
             Region = Region,
             RatingMean = Rating.Mean,
             RatingDeviation = Rating.StandardDeviation,
-            LeagueInfo = League != null ? League.WriteByteRecord(League) : null,
-            Progression = PlayerProgression.WriteByteRecord(Progression),
+            LeagueInfo = League != null ? new LeagueDocument
+            {
+                Tier = League.Tier,
+                Division = League.Division,
+                Points = League.Points,
+                JoinedTime = League.JoinedTime.ToString("O"),
+                LastPlayedTime = League.LastPlayedTime.ToString("O"),
+                Status = League.Status
+            } : null,
+            Progression = new ProgressionDocument
+            {
+                PlayerProgress = Progression.PlayerProgress != null ? new XpInfoDocument
+                {
+                    Level = Progression.PlayerProgress.Level,
+                    LevelXp = Progression.PlayerProgress.LevelXp,
+                    XpForNextLevel = Progression.PlayerProgress.XpForNextLevel
+                } : null,
+                HeroesProgress = Progression.HeroesProgress?.ToDictionary(
+                    kvp => kvp.Key.Hash.ToString(),
+                    kvp => new XpInfoDocument
+                    {
+                        Level = kvp.Value.Level,
+                        LevelXp = kvp.Value.LevelXp,
+                        XpForNextLevel = kvp.Value.XpForNextLevel
+                    })
+            },
             LookingForFriends = LookingForFriends,
-            BadgeInfo = WriteBadgeByteRecord(Badges),
-            LastPlayedHero = LastPlayedHero.HasValue ? Databases.Catalogue.GetCard<Card>(LastPlayedHero.Value)?.Id : null,
-            LoadoutData = WriteLoadoutByteRecord(HeroLoadouts),
-            HeroStats = WriteStatByteRecord(HeroStats),
-            MatchHistory = WriteMatchByteRecord(MatchHistory),
+            BadgeInfo = Badges.ToDictionary(
+                kvp => ((byte)kvp.Key).ToString(),
+                kvp => kvp.Value.Select(k => k.Hash.ToString()).ToList()),
+            LastPlayedHero = LastPlayedHero.HasValue ? LastPlayedHero.Value.Hash.ToString() : null,
+            LoadoutData = HeroLoadouts.ToDictionary(
+                kvp => kvp.Key.Hash.ToString(),
+                kvp => new LoadoutDocument
+                {
+                    HeroKey = kvp.Value.HeroKey.Hash.ToString(),
+                    SkinKey = kvp.Value.SkinKey.Hash.ToString(),
+                    Devices = kvp.Value.Devices?.ToDictionary(d => d.Key, d => d.Value.Hash.ToString()),
+                    Perks = kvp.Value.Perks?.Select(p => p.Hash.ToString()).ToList()
+                }),
+            HeroStats = HeroStats.Select(s => new HeroStatsDocument
+            {
+                Hero = s.Hero.Hash.ToString(),
+                Wins = s.Wins,
+                TotalMatches = s.TotalMatches
+            }).ToList(),
+            MatchHistory = MatchHistory.Select(m => new MatchHistoryDocument
+            {
+                MatchId = m.MatchId != null ? Encoding.UTF8.GetString(m.MatchId) : null,
+                HeroKey = m.HeroKey.Hash.ToString(),
+                SkinKey = m.SkinKey.Hash.ToString(),
+                MapKey = m.MapKey.Hash.ToString(),
+                GameModeKey = m.GameModeKey.Hash.ToString(),
+                MatchEndTime = m.MatchEndTime,
+                MatchSeconds = m.MatchSeconds,
+                IsWinner = m.IsWinner,
+                IsBackfiller = m.IsBackfiller,
+                IsQuit = m.IsQuit,
+                ResourcesEarned = m.ResourcesEarned,
+                BlocksBuilt = m.BlocksBuilt,
+                BlockAssist = m.BlockAssist,
+                Destruction = m.Destruction,
+                ObjectiveDamage = m.ObjectiveDamage,
+                Kill = m.Kill,
+                Death = m.Death,
+                Assist = m.Assist
+            }).ToList(),
             TutorialTokens = TutorialTokens,
-            TimeTrialInfo = TimeTrialData.WriteByteRecord(TimeTrial),
-            MatchmakerBanEnd = MatchmakerBanEnd.HasValue ? DateTimeOffset.FromUnixTimeMilliseconds((long)MatchmakerBanEnd.Value) : null,
+            TimeTrialInfo = new TimeTrialDocument
+            {
+                ResetTime = TimeTrial.ResetTime,
+                CompletedGoals = TimeTrial.CompletedGoals?.ToDictionary(
+                    kvp => kvp.Key.Hash.ToString(),
+                    kvp => kvp.Value),
+                BestResultTime = TimeTrial.BestResultTime?.ToDictionary(
+                    kvp => kvp.Key.Hash.ToString(),
+                    kvp => kvp.Value)
+            },
+            MatchmakerBanEnd = MatchmakerBanEnd.HasValue
+                ? DateTimeOffset.FromUnixTimeMilliseconds((long)MatchmakerBanEnd.Value).ToString("O")
+                : null,
             GraveyardPermanent = GraveyardPermanent,
-            GraveyardLeaveTime = GraveyardLeaveTime.HasValue ? DateTimeOffset.FromUnixTimeMilliseconds((long)GraveyardLeaveTime.Value) : null,
-            Friends = WriteFriendByteRecord(Friends),
-            FriendRequestsFor = WriteFriendByteRecord(RequestsFromFriends),
-            FriendRequestsFrom = WriteFriendByteRecord(RequestsFromMe)
+            GraveyardLeaveTime = GraveyardLeaveTime.HasValue
+                ? DateTimeOffset.FromUnixTimeMilliseconds((long)GraveyardLeaveTime.Value).ToString("O")
+                : null,
+            Friends = Friends,
+            FriendRequestsFor = RequestsFromFriends,
+            FriendRequestsFrom = RequestsFromMe
         };
 
-    public static PlayerData FromPlayerRecord(PlayerRecord playerRecord) =>
+    public static PlayerData FromPlayerDocument(PlayerDocument doc) =>
         new()
         {
-            PlayerId = playerRecord.PlayerId,
-            SteamId = playerRecord.SteamId,
-            Nickname = playerRecord.Username,
-            Role = playerRecord.PlayerRole,
-            Region = playerRecord.Region,
-            Rating = new Rating(playerRecord.RatingMean, playerRecord.RatingDeviation),
-            League = playerRecord.LeagueInfo != null ? League.ReadByteRecord(playerRecord.LeagueInfo) : null,
-            Progression = PlayerProgression.ReadByteRecord(playerRecord.Progression),
-            LookingForFriends = playerRecord.LookingForFriends,
-            Badges = ReadBadgeByteRecord(playerRecord.BadgeInfo),
-            LastPlayedHero = playerRecord.LastPlayedHero != null ? Catalogue.Key(playerRecord.LastPlayedHero) : null,
-            HeroLoadouts = ReadLoadoutByteRecord(playerRecord.LoadoutData),
-            HeroStats = ReadStatByteRecord(playerRecord.HeroStats),
-            MatchHistory = ReadMatchByteRecord(playerRecord.MatchHistory),
-            TutorialTokens = playerRecord.TutorialTokens,
-            TimeTrial = TimeTrialData.ReadByteRecord(playerRecord.TimeTrialInfo),
-            MatchmakerBanEnd = (ulong?)playerRecord.MatchmakerBanEnd?.ToUnixTimeMilliseconds(),
-            GraveyardPermanent = playerRecord.GraveyardPermanent,
-            GraveyardLeaveTime = (ulong?)playerRecord.GraveyardLeaveTime?.ToUnixTimeMilliseconds(),
-            Friends = ReadFriendByteRecord(playerRecord.Friends),
-            RequestsFromFriends = ReadFriendByteRecord(playerRecord.FriendRequestsFor),
-            RequestsFromMe = ReadFriendByteRecord(playerRecord.FriendRequestsFrom)
+            PlayerId = doc.PlayerId,
+            SteamId = doc.SteamId,
+            Nickname = doc.Username,
+            Role = doc.PlayerRole,
+            Region = doc.Region,
+            Rating = new Rating(doc.RatingMean, doc.RatingDeviation),
+            League = doc.LeagueInfo != null ? new League
+            {
+                Tier = doc.LeagueInfo.Tier,
+                Division = doc.LeagueInfo.Division,
+                Points = doc.LeagueInfo.Points,
+                JoinedTime = DateTime.Parse(doc.LeagueInfo.JoinedTime),
+                LastPlayedTime = DateTime.Parse(doc.LeagueInfo.LastPlayedTime),
+                Status = doc.LeagueInfo.Status
+            } : null,
+            Progression = new PlayerProgression
+            {
+                PlayerProgress = doc.Progression.PlayerProgress != null ? new XpInfo
+                {
+                    Level = doc.Progression.PlayerProgress.Level,
+                    LevelXp = doc.Progression.PlayerProgress.LevelXp,
+                    XpForNextLevel = doc.Progression.PlayerProgress.XpForNextLevel
+                } : null,
+                HeroesProgress = doc.Progression.HeroesProgress?.ToDictionary(
+                    kvp => Key.FromHash(uint.Parse(kvp.Key)),
+                    kvp => new XpInfo
+                    {
+                        Level = kvp.Value.Level,
+                        LevelXp = kvp.Value.LevelXp,
+                        XpForNextLevel = kvp.Value.XpForNextLevel
+                    })
+            },
+            LookingForFriends = doc.LookingForFriends,
+            Badges = doc.BadgeInfo.ToDictionary(
+                kvp => (BadgeType)byte.Parse(kvp.Key),
+                kvp => kvp.Value.Select(h => Key.FromHash(uint.Parse(h))).ToList()),
+            LastPlayedHero = doc.LastPlayedHero != null
+                ? Key.FromHash(uint.Parse(doc.LastPlayedHero))
+                : null,
+            HeroLoadouts = doc.LoadoutData.ToDictionary(
+                kvp => Key.FromHash(uint.Parse(kvp.Key)),
+                kvp => new LobbyLoadout
+                {
+                    HeroKey = Key.FromHash(uint.Parse(kvp.Value.HeroKey)),
+                    SkinKey = Key.FromHash(uint.Parse(kvp.Value.SkinKey)),
+                    Devices = kvp.Value.Devices?.ToDictionary(d => d.Key, d => Key.FromHash(uint.Parse(d.Value))),
+                    Perks = kvp.Value.Perks?.Select(p => Key.FromHash(uint.Parse(p))).ToList()
+                }),
+            HeroStats = doc.HeroStats.Select(s => new HeroStats
+            {
+                Hero = Key.FromHash(uint.Parse(s.Hero)),
+                Wins = s.Wins,
+                TotalMatches = s.TotalMatches
+            }).ToList(),
+            MatchHistory = doc.MatchHistory.Select(m => new MatchHistoryRecord
+            {
+                MatchId = m.MatchId != null ? Encoding.UTF8.GetBytes(m.MatchId) : null,
+                HeroKey = Key.FromHash(uint.Parse(m.HeroKey)),
+                SkinKey = Key.FromHash(uint.Parse(m.SkinKey)),
+                MapKey = Key.FromHash(uint.Parse(m.MapKey)),
+                GameModeKey = Key.FromHash(uint.Parse(m.GameModeKey)),
+                MatchEndTime = m.MatchEndTime,
+                MatchSeconds = m.MatchSeconds,
+                IsWinner = m.IsWinner,
+                IsBackfiller = m.IsBackfiller,
+                IsQuit = m.IsQuit,
+                ResourcesEarned = m.ResourcesEarned,
+                BlocksBuilt = m.BlocksBuilt,
+                BlockAssist = m.BlockAssist,
+                Destruction = m.Destruction,
+                ObjectiveDamage = m.ObjectiveDamage,
+                Kill = m.Kill,
+                Death = m.Death,
+                Assist = m.Assist
+            }).ToList(),
+            TutorialTokens = doc.TutorialTokens,
+            TimeTrial = new TimeTrialData
+            {
+                ResetTime = doc.TimeTrialInfo.ResetTime,
+                CompletedGoals = doc.TimeTrialInfo.CompletedGoals?.ToDictionary(
+                    kvp => Key.FromHash(uint.Parse(kvp.Key)),
+                    kvp => kvp.Value),
+                BestResultTime = doc.TimeTrialInfo.BestResultTime?.ToDictionary(
+                    kvp => Key.FromHash(uint.Parse(kvp.Key)),
+                    kvp => kvp.Value)
+            },
+            MatchmakerBanEnd = doc.MatchmakerBanEnd != null
+                ? (ulong)DateTimeOffset.Parse(doc.MatchmakerBanEnd).ToUnixTimeMilliseconds()
+                : null,
+            GraveyardPermanent = doc.GraveyardPermanent,
+            GraveyardLeaveTime = doc.GraveyardLeaveTime != null
+                ? (ulong)DateTimeOffset.Parse(doc.GraveyardLeaveTime).ToUnixTimeMilliseconds()
+                : null,
+            Friends = doc.Friends,
+            RequestsFromFriends = doc.FriendRequestsFor,
+            RequestsFromMe = doc.FriendRequestsFrom
         };
 }

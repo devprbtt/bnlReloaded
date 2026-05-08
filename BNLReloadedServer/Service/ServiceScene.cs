@@ -34,6 +34,11 @@ public class ServiceScene(ISender sender) : IServiceScene
     {
         if (sender.AssociatedPlayerId.HasValue)
         {
+            if (Databases.ConfigDatabase.DebugMode())
+            {
+                var scene = Databases.RegionServerDatabase.GetLastScene(sender.AssociatedPlayerId.Value);
+                Console.WriteLine($"Enter scene: player={sender.AssociatedPlayerId.Value}, scene={scene.Type}");
+            }
             Databases.RegionServerDatabase.UserEnterScene(sender.AssociatedPlayerId.Value);
         }
     }
