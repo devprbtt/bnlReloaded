@@ -223,14 +223,14 @@ await CatalogueSerialization.SeedFromJsonAsync("Cache/catalogue.json");
 
 ### 2. Migrate existing player data (SQLite → CouchDB)
 
-A standalone script is needed:
-1. Open `PlayerData/playerData.db` via sqlite-net-pcl
-2. Read all `PlayerRecord` rows
-3. Convert each to `PlayerData` using the old `PlayerData.FromPlayerRecord()`
-4. Write each as a `PlayerDocument` using `PlayerData.ToPlayerDocument()` + `_db.AddAsync()`
+Use the `PlayerDataMigrator` console project at `PlayerDataMigrator/`:
 
-> The old `FromPlayerRecord` / binary deserialization code can be recovered from git
-> history (`PlayerRecord.cs` was deleted in this migration) for use in the script.
+```
+dotnet run --project PlayerDataMigrator -- PlayerData/playerData.db http://localhost:5984 <user> <password>
+```
+
+The tool contains self-contained copies of `PlayerRecord` and the recovered binary
+blob deserializers from git history. It is idempotent — safe to re-run.
 
 ---
 
@@ -247,3 +247,4 @@ A standalone script is needed:
 | 2026-05-08 | 6 | Deferred — map loading stays file-based |
 | 2026-05-08 | 7 | Updated `Databases.cs` — `CouchClient` singleton, removed `PlayerDatabaseFile` |
 | 2026-05-08 | 8 | Updated `RunServer.cs` — removed `.cdb` bootstrap, added CouchDB init |
+| 2026-05-08 | Data migration | Added `PlayerDataMigrator/` console project — reads SQLite `playerData.db`, writes each player as a `PlayerDocument` to CouchDB |

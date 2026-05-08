@@ -83,13 +83,20 @@ await CatalogueSerialization.SeedFromCdbAsync(
 ## 5. Migrate Existing Player Data (SQLite → CouchDB)
 
 If you have an existing `PlayerData/playerData.db` from a previous server run,
-you'll need to migrate it. A standalone migration script is needed (not yet
-written — see [MIGRATION.md](MIGRATION.md) for details).
+use the included `PlayerDataMigrator` tool to move all player records into CouchDB.
 
-The general approach:
-1. Re-add `sqlite-net-pcl` temporarily to a separate console project.
-2. Open `PlayerData/playerData.db` and read all rows.
-3. Convert each row to a `PlayerDocument` and write it to CouchDB.
+```
+dotnet run --project PlayerDataMigrator -- <db-path> <couch-host> <couch-user> <couch-password>
+```
+
+Example:
+
+```
+dotnet run --project PlayerDataMigrator -- PlayerData/playerData.db http://localhost:5984 sHWb_rc83MaTtigyCm0VzQ AT7Eq6zPeXjzPX5ygSEb3NKWIMsC-yj4
+```
+
+The tool is idempotent — running it again will skip players already in CouchDB.
+Each migrated player is printed with `OK`, `SKIP`, or `FAIL` status.
 
 ---
 
