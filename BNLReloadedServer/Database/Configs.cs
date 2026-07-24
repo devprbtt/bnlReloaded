@@ -20,6 +20,9 @@ public class Configs
     public string? FromJsonName { get; init; }
     public bool DebugMode { get; init; }
     public bool DoReadline { get; init; }
+    // Offline bot mode: bots added to custom games (0 = disabled).
+    public int? BotCount { get; init; }
+    public string? BotDifficulty { get; init; }
     public bool EnableMasterStatusHttp { get; init; } = true;
     public int MasterStatusHttpPort { get; init; } = 28104;
     public string MasterStatusHttpHost { get; init; } = "localhost";

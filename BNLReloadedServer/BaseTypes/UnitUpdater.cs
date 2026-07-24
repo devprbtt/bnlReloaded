@@ -22,7 +22,7 @@ public delegate void OnUnitDamaged(Unit target, float damage, ImpactData impact)
 public delegate void OnUnitKilled(Unit target, ImpactData impact, bool mining = false);
 public delegate void LinkPortal(Unit unit, bool unlink = false);
 public delegate void OnPull(Unit unit, ManeuverPull maneuverPull);
-public delegate void OnRespawn(Unit unit, UnitInit unitInit, IServiceZone creatorService);
+public delegate void OnRespawn(Unit unit, UnitInit unitInit, IServiceZone? creatorService);
 public delegate void OnDisarmed(Unit unit);
 public delegate uint OnChangeId(Unit unit);
 public delegate Unit? GetPlayerFromPlayerId(uint playerId);

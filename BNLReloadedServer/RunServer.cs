@@ -5,6 +5,26 @@ using BNLReloadedServer.ProtocolHelpers;
 using BNLReloadedServer.Servers;
 using BNLReloadedServer.Service;
 
+// Offline/bot-mode utility: export a catalogue map into the Maps folder so custom games
+// can load it. Usage: BNLReloadedServer export-map <mapCardId> <blocks.bin> <colors.bin>
+// (block/color binaries are zlib-compressed, same encoding as InitZone MapData).
+if (args.Length >= 4 && args[0] == "export-map")
+{
+    var mapId = args[1];
+    var exportCard = Databases.Catalogue.All.OfType<CardMap>().FirstOrDefault(c => c.Id == mapId);
+    if (exportCard?.Data == null)
+    {
+        Console.Error.WriteLine($"Map card not found in catalogue: {mapId}");
+        return 1;
+    }
+
+    exportCard.Data.BlocksData = File.ReadAllBytes(args[2]);
+    exportCard.Data.ColorsData = File.ReadAllBytes(args[3]);
+    Databases.MapDatabase.SaveMap(mapId, exportCard, exportCard.Data);
+    Console.WriteLine($"Exported {mapId} to the Maps folder.");
+    return 0;
+}
+
 var configs = Databases.ConfigDatabase;
 var masterMode = configs.IsMaster();
 var toJson = configs.DoToJson();
@@ -224,3 +244,5 @@ if (runServer)
         Console.WriteLine("Done!");
     }
 }
+
+return 0;

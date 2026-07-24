@@ -2,6 +2,7 @@
 using System.Text.Json;
 using BNLReloadedServer.BaseTypes;
 using BNLReloadedServer.ProtocolHelpers;
+using BNLReloadedServer.ServerTypes;
 
 namespace BNLReloadedServer.Database;
 
@@ -76,6 +77,10 @@ public class ConfigDatabase : IConfigDatabase
     public string CdbName() => UseMasterCdb() && !IsMaster() ? "cdb" : _configs.CdbName ?? string.Empty;
 
     public bool DebugMode() => _configs.DebugMode;
+
+    public int BotCount() => Math.Clamp(_configs.BotCount ?? 0, 0, BotSupport.MaxBotCount);
+
+    public string BotDifficulty() => _configs.BotDifficulty ?? "medium";
     
     public bool DoReadline() => _configs.DoReadline;
 

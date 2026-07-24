@@ -476,16 +476,36 @@ public class GameInstance : IGameInstance
         {
             SendUserToZone(playerId);
         }
-        
+
+        // Offline bot mode: custom games get server-driven bot players.
+        List<PlayerLobbyState>? bots = null;
+        if (GameInitiator is CustomGamePlayerGroup && Databases.ConfigDatabase.BotCount() > 0)
+        {
+            bots = BotSupport.CreateBots(playerList, Databases.ConfigDatabase.BotCount());
+            if (bots.Count > 0)
+            {
+                playerList = playerList.Concat(bots).ToList();
+                Console.WriteLine($"Adding {bots.Count} bot(s) to custom game {GameInstanceId}.");
+            }
+        }
+
         var bufferedSender = new BufferSender();
         Key? mapKey = null;
         if (MapInfo is MapInfoCard mapInfoCard)
         {
             mapKey = mapInfoCard.MapKey;
         }
-        
+
         Zone = new GameZone(new ServiceZone(bufferedSender), new ServiceZone(_zoneSender), bufferedSender, _zoneSender,
             MapData, GameInitiator, playerList, mapKey);
+
+        if (bots is { Count: > 0 })
+        {
+            // Must run on the zone's updater thread: unit creation races CreateMapUnits
+            // (also enqueued by the zone constructor) if done synchronously here.
+            var botIds = bots.Select(b => b.PlayerId).ToList();
+            Zone.EnqueueAction(() => Zone.SpawnBotUnits(botIds));
+        }
 
         while (_preZoneActions.TryTake(out var action))
         {

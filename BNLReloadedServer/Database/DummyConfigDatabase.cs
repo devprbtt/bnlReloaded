@@ -55,6 +55,8 @@ public class DummyConfigDatabase : IConfigDatabase
     
     public bool DebugMode() => true;
     public bool DoReadline() => false;
+    public int BotCount() => 0;
+    public string BotDifficulty() => "medium";
 
     public bool EnableMasterStatusHttp() => true;
 

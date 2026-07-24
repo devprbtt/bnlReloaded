@@ -608,9 +608,29 @@ public class RegionServerDatabase(AsyncTaskTcpServer server, AsyncTaskTcpServer 
         else if (customGame.custom.GameInfo.MapInfo is MapInfoCard mapCard)
         {
             map = Databases.MapDatabase.LoadMapData(mapCard.MapKey);
+            if (map == null)
+            {
+                // Offline/bot-mode quality of life: the client offers every catalogue map,
+                // but only maps present in the Maps folder can be loaded. Fall back to an
+                // available map instead of failing silently — prefer standard SR2 maps.
+                var cards = Databases.MapDatabase.GetMapCards();
+                var available = cards.FirstOrDefault(c => c.Id?.StartsWith("map_sr2_") is true)
+                                ?? cards.FirstOrDefault();
+                if (available != null)
+                {
+                    Console.WriteLine($"Custom game map {mapCard.MapKey} not found in Maps folder — falling back to {available.Id}.");
+                    map = Databases.MapDatabase.LoadMapData(available.Key);
+                    customGame.custom.GameInfo.MapInfo = new MapInfoCard { MapKey = available.Key };
+                }
+            }
         }
-        
-        if (map == null || customGame.custom.GameInfo.MapInfo == null) return false;
+
+        if (map == null || customGame.custom.GameInfo.MapInfo == null)
+        {
+            Console.WriteLine($"StartCustomGame failed: no loadable map (requested {(customGame.custom.GameInfo.MapInfo as MapInfoCard)?.MapKey.ToString() ?? "none"}). " +
+                              "Add maps with: BNLReloadedServer export-map <mapId> <blocks.bin> <colors.bin>");
+            return false;
+        }
         if (!customGame.custom.StartIntoLobby(playerId)) return false;
 
         var gameInstance = new GameInstance(matchServer, server, Guid.NewGuid().ToString(), customGame.custom);

@@ -27,4 +27,6 @@ public interface IConfigDatabase
     public int MasterStatusHttpPort();
     public string MasterStatusHttpHost();
     public string MasterStatusHttpPrefix();
+    public int BotCount();
+    public string BotDifficulty();
 }

@@ -259,7 +259,77 @@ public partial class GameZone : Updater
         }
     }
 
-    private Unit? CreatePlayerUnit(uint playerId, IServiceZone creatorService)
+    // Offline bot mode: create units for server-driven bot players. Bots have no client,
+    // so their owner channel is null — UnitCreated's creatorService/ZoneService paths are
+    // already null-safe, and the broadcast UnitCreate reaches every real client.
+    public void SpawnBotUnits(IEnumerable<uint> botIds)
+    {
+        foreach (var botId in botIds)
+        {
+            var lobbyInfo = _playerLobbyInfo.FirstOrDefault(x => x.PlayerId == botId);
+            if (lobbyInfo == null)
+                continue;
+
+            if (!_zoneData.PlayerStats.ContainsKey(botId))
+            {
+                _zoneData.PlayerStats.Add(botId, new MatchPlayerStats
+                {
+                    Team = lobbyInfo.Team,
+                    Kills = 0,
+                    Deaths = 0,
+                    Assists = 0
+                });
+            }
+
+            if (!_zoneData.PlayerInfo.ContainsKey(botId))
+            {
+                _zoneData.PlayerInfo.Add(botId, new ZonePlayerInfo
+                {
+                    SquadId = null,
+                    LookingForFriends = false,
+                    Nickname = lobbyInfo.Nickname,
+                    SteamId = null
+                });
+            }
+
+            // Default spawn selection — the game loop needs this for auto-respawns.
+            _mapSpawnPoints.TryGetValue(_defaultSpawnId[(int)lobbyInfo.Team], out var spawn);
+            _zoneData.PlayerSpawnPoints[botId] = spawn != null ? _defaultSpawnId[(int)lobbyInfo.Team] : null;
+
+            var botUnit = CreatePlayerUnit(botId, null);
+            if (botUnit == null)
+            {
+                Console.WriteLine($"Failed to create unit for bot {botId} ({lobbyInfo.Nickname}).");
+                continue;
+            }
+
+            botUnit.IsActive = true;
+            RegisterBot(botId, Databases.ConfigDatabase.BotDifficulty(), lobbyInfo.Hero);
+            Console.WriteLine($"Bot unit spawned: {lobbyInfo.Nickname} (player {botId}, unit {botUnit.Id}, team {lobbyInfo.Team}).");
+        }
+
+        // Bot roster entries are added after GameZone construction. They must be
+        // broadcast explicitly; mutating ZoneData dictionaries does not notify clients.
+        PublishRosterUpdate();
+    }
+
+    private void PublishRosterUpdate()
+    {
+        _serviceZone.SendUpdateZone(new ZoneUpdate
+        {
+            Statistics = new MatchStats
+            {
+                PlayerStats = _zoneData.PlayerStats,
+                Team1Stats = _zoneData.GetTeamScores(TeamType.Team1),
+                Team2Stats = _zoneData.GetTeamScores(TeamType.Team2)
+            },
+            PlayerInfo = _zoneData.PlayerInfo,
+            PlayerSpawnPoints = _zoneData.PlayerSpawnPoints,
+            RespawnInfo = _zoneData.RespawnInfo
+        });
+    }
+
+    private Unit? CreatePlayerUnit(uint playerId, IServiceZone? creatorService)
     {
         var playerInfo = _playerLobbyInfo.FirstOrDefault(player => player.PlayerId == playerId);
         if (playerInfo == null) return null;
@@ -562,6 +632,14 @@ public partial class GameZone : Updater
         {
             Phase = _zoneData.Phase,
             PlayerInfo = _zoneData.PlayerInfo,
+            Statistics = new MatchStats
+            {
+                PlayerStats = _zoneData.PlayerStats,
+                Team1Stats = _zoneData.GetTeamScores(TeamType.Team1),
+                Team2Stats = _zoneData.GetTeamScores(TeamType.Team2)
+            },
+            PlayerSpawnPoints = _zoneData.PlayerSpawnPoints,
+            RespawnInfo = _zoneData.RespawnInfo,
             SpawnPoints = _zoneData.SpawnPoints.Values.ToList(),
             ResourceCap = _zoneData.ResourceCap,
             Objectives = _zoneData.MatchCard.Data?.Type is MatchType.TimeTrial or MatchType.Tutorial
@@ -1637,10 +1715,15 @@ public partial class GameZone : Updater
             var doBuffCheck = tickNumber % TicksForBuffCheck == 0;
             var doDmgCaptureCheck = tickNumber % TicksForDmgCaptureCheck == 0;
             var doBlockCheck = tickNumber == 0;
-            
+
             if (doBuffCheck)
             {
                 _winningTeam = GetWinningTeam();
+            }
+
+            if (tickNumber % (ulong)TicksForBotAi == 0)
+            {
+                TickBots();
             }
             
             foreach (var unit in _units.Values.ToList())

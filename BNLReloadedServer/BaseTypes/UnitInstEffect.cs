@@ -958,7 +958,6 @@ public partial class Unit
 
     public bool Respawn(Vector3 spawnPosition, Quaternion spawnRotation, Vector3s? vectorSpawnRotation = null)
     {
-        if (ZoneService is null) return false;
         RespawnTime = null;
         WinningTeam = TeamType.Neutral;
         IsDead = false;
