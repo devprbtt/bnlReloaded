@@ -13,6 +13,9 @@
       <!-- Ship the canonical catalogue with the server so offline deployments don't
            depend on whatever catalogue the game client last cached. -->
       <Content Include="Cache\cdb" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <!-- MapDatabase resolves Maps relative to the server working directory. Keep the
+           canonical map cards/data in every self-contained offline-server bundle. -->
+      <Content Include="Maps\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>
